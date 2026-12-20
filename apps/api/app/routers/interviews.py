@@ -6,6 +6,7 @@ import logging
 import uuid
 import json
 import math
+import time
 from datetime import datetime, timezone
 from typing import Literal, Optional
 
@@ -898,12 +899,27 @@ async def websocket_endpoint(
     finally:
         await db.close()
 
-    await connection_manager.connect(session_id, websocket)
+    if not await connection_manager.connect(session_id, websocket):
+        await websocket.close(code=1008)
+        return
     try:
         for event in replay_events:
             await websocket.send_json(event)
+        ws_count = 0
+        ws_window_start = time.monotonic()
         while True:
-            await websocket.receive_text()
+            text = await websocket.receive_text()
+            if len(text.encode()) > settings.RATE_LIMIT_WS_MAX_MESSAGE_BYTES:
+                await websocket.close(code=1009)
+                break
+            now = time.monotonic()
+            if now - ws_window_start >= 60:
+                ws_window_start, ws_count = now, 0
+            ws_count += 1
+            if ws_count > settings.RATE_LIMIT_WS_MAX_EVENTS_PER_MINUTE:
+                await websocket.close(code=1008)
+                break
+            
     except WebSocketDisconnect:
         connection_manager.disconnect(session_id, websocket)
     except (RuntimeError, OSError):
