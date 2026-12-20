@@ -44,6 +44,15 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
     ALLOWED_HOSTS: str = "localhost,127.0.0.1,*.vercel.app"
 
+    # ── Rate limits ──
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_REQUESTS_PER_MINUTE: int = 300
+    RATE_LIMIT_AI_REQUESTS_PER_MINUTE: int = 60
+    RATE_LIMIT_MAX_BODY_BYTES: int = 1_048_576  # 1 MB for JSON; /api/stt has its own 12 MB audio cap
+    RATE_LIMIT_WS_MAX_CONNECTIONS_PER_SESSION: int = 5
+    RATE_LIMIT_WS_MAX_EVENTS_PER_MINUTE: int = 120
+    RATE_LIMIT_WS_MAX_MESSAGE_BYTES: int = 8192
+
     @property
     def cors_origins_list(self) -> List[str]:
         return [x.strip() for x in self.CORS_ORIGINS.split(",") if x.strip()]
@@ -88,7 +97,7 @@ class Settings(BaseSettings):
     @property
     def is_postgres(self) -> bool:
         return self.DATABASE_URL.startswith("postgresql")
-    
+
     @property
     def is_production(self) -> bool:
         return self.APP_ENV.strip().lower() == "production"
@@ -131,8 +140,14 @@ class Settings(BaseSettings):
         if "*" in origins:
             errors.append("CORS_ORIGINS must not contain '*' in production")
         for origin in origins:
-            if origin in ("http://localhost:3000", "http://127.0.0.1:3000") or "localhost" in origin or "127.0.0.1" in origin:
-                errors.append(f"CORS_ORIGINS must not contain localhost in production (got: {origin})")
+            if (
+                origin in ("http://localhost:3000", "http://127.0.0.1:3000")
+                or "localhost" in origin
+                or "127.0.0.1" in origin
+            ):
+                errors.append(
+                    f"CORS_ORIGINS must not contain localhost in production (got: {origin})"
+                )
             elif not origin.startswith("https://"):
                 errors.append(f"CORS_ORIGINS must use https:// in production (got: {origin})")
 
@@ -150,5 +165,6 @@ class Settings(BaseSettings):
             raise ValueError(
                 "Production security configuration is invalid:\n- " + "\n- ".join(errors)
             )
+
 
 settings = Settings()
