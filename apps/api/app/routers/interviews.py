@@ -188,7 +188,7 @@ async def _broadcast_voice_metrics(
 def _make_coordinator(is_demo: bool) -> PromptChainCoordinator | None:
     provider = get_llm_provider()
     if is_demo:
-        if not settings.DEMO_MODE:
+        if not settings.demo_allowed:
             return None
         provider = DemoProvider()
     elif provider.simulated:
@@ -283,7 +283,7 @@ async def create_interview_session(
     - `status`: Initial status (`created`)
     """
     try:
-        if session_data.is_demo and not settings.DEMO_MODE:
+        if session_data.is_demo and not settings.demo_allowed:
             raise HTTPException(status_code=403, detail="Simulated demo sessions are disabled")
         if session_data.candidate_profile_id:
             profile = await db.get(CandidateProfile, session_data.candidate_profile_id)
@@ -874,7 +874,7 @@ async def websocket_endpoint(
                 await websocket.close(code=1008)
                 return
             user_id = user_info["id"]
-        elif settings.DEMO_MODE and session.is_demo:
+        elif settings.demo_allowed and session.is_demo:
             user_id = _DEMO_USER["id"]
         else:
             await websocket.close(code=1008)

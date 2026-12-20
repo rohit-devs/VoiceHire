@@ -1,6 +1,8 @@
 """Backend settings loaded from environment or the repository .env file."""
+
 from pathlib import Path
-from typing import List, Optional
+from typing import List
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
@@ -60,11 +62,28 @@ class Settings(BaseSettings):
 
     @property
     def agora_enabled(self) -> bool:
-        return bool(self.AGORA_APP_ID and self.AGORA_APP_CERTIFICATE and len(self.AGORA_APP_ID) == 32)
+        return bool(
+            self.AGORA_APP_ID
+            and self.AGORA_APP_CERTIFICATE
+            and len(self.AGORA_APP_ID) == 32
+        )
 
     @property
     def clerk_enabled(self) -> bool:
-        return bool(self.CLERK_SECRET_KEY and not self.CLERK_SECRET_KEY.startswith("sk_test_placeholder") and len(self.CLERK_SECRET_KEY) > 20)
+        return bool(
+            self.CLERK_SECRET_KEY
+            and not self.CLERK_SECRET_KEY.startswith("sk_test_placeholder")
+            and len(self.CLERK_SECRET_KEY) > 20
+        )
+
+    @property
+    def is_development(self) -> bool:
+        return self.APP_ENV.strip().lower() == "development"
+
+    @property
+    def demo_allowed(self) -> bool:
+        # Demo auth ONLY in development. Production/staging + DEMO_MODE = fail closed.
+        return self.DEMO_MODE and self.is_development
 
     @property
     def is_postgres(self) -> bool:
