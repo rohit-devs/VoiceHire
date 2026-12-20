@@ -1,4 +1,4 @@
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /workspace
 RUN corepack enable && corepack prepare pnpm@11.24.0 --activate
@@ -11,7 +11,7 @@ ENV API_INTERNAL_URL=${API_INTERNAL_URL} \
     NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
 RUN pnpm --filter @voicehire/web build
 
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 
 WORKDIR /workspace
 RUN corepack enable && corepack prepare pnpm@11.24.0 --activate
