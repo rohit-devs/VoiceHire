@@ -65,5 +65,7 @@ changing the existing redirect helpers. Before any file moves, the corrected bas
 | `pnpm --filter @voicehire/web test` | Pass; 25 tests |
 | `pnpm --filter @voicehire/web build` | Pass; 18 routes |
 | `py -3.12 -m pytest apps\api\tests -q` | Pass; 64 tests, 45 warnings |
+| `pnpm --filter @voicehire/web test:e2e -- --workers=1` | Fails before refactor: 3 passed, 2 failed. Local demo sign-in stayed on `/sign-in` instead of reaching `/onboarding`; the simulated interview flow stayed on `/onboarding` instead of reaching `/dashboard`. |
 
-Playwright baseline has not yet been run.
+Per the execution plan, stop here before moving source files. Resolve the baseline demo
+redirect failures and rerun Playwright before starting the migration.
