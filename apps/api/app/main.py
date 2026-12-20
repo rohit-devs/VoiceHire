@@ -15,6 +15,8 @@ from app.routers import health, agora, interviews, evaluations, users, phase4, a
 async def lifespan(app: FastAPI):
     """Startup / shutdown events."""
     print("[Startup] VoiceHire backend starting...")
+    # Fail fast: never boot in production with unsafe settings.
+    settings.validate_production_config()
     await init_db()
     yield
     await close_db()
