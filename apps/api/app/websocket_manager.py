@@ -2,7 +2,7 @@
 
 from typing import Dict, Set
 
-from fastapi import WebSocket, WebSocketDisconnect
+from starlette.websockets import WebSocket, WebSocketDisconnect, WebSocketState
 
 from app.config import settings
 
@@ -21,7 +21,8 @@ class ConnectionManager:
             and len(session_conns) >= settings.RATE_LIMIT_WS_MAX_CONNECTIONS_PER_SESSION
         ):
             return False
-        await websocket.accept()
+        if websocket.application_state != WebSocketState.CONNECTED:
+            await websocket.accept()
         if session_conns is None:
             session_conns = set()
             self.active_connections[session_id] = session_conns
