@@ -12,7 +12,7 @@ from app.config import settings
 from app.database import async_session
 from app.main import app
 from app.models import Transcript
-from app.websocket_manager import connection_manager
+from app.realtime.websocket.manager import connection_manager
 
 DEFAULT_SESSION_PAYLOAD = {
     "role": "Backend Engineer",

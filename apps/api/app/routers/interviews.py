@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from app.database import get_db, async_session
 from app.auth import get_current_user, _verify_clerk_token, _DEMO_USER
-from app.websocket_manager import connection_manager
+from app.realtime.websocket.manager import connection_manager
 from app.interview import InterviewOrchestrator, SessionState
 from app.interview.interview_blueprint import BlueprintBuilder
 from app.interview.jd_matcher import JDMatcher
