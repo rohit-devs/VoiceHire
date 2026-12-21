@@ -126,7 +126,7 @@ class InterviewOrchestrator:
         previous = self.current_state
         self.current_state = target
 
-        from app.websocket_manager import connection_manager
+        from app.realtime.websocket.manager import connection_manager
 
         await connection_manager.broadcast_state_change(
             session_id=self.session_id,
