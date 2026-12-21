@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useAuth } from "@clerk/nextjs";
-import { setAuthToken, setAuthTokenProvider } from "@/lib/services";
+import { setAuthToken, setAuthTokenProvider } from "@/features/interview";
 
 export default function ClerkTokenSync() {
   const { isLoaded, isSignedIn, getToken } = useAuth();

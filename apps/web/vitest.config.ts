@@ -11,6 +11,11 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    include: ["hooks/**/*.test.tsx", "lib/**/*.test.ts"],
+    include: [
+      "app/**/*.test.{ts,tsx}",
+      "hooks/**/*.test.tsx",
+      "lib/**/*.test.ts",
+      "features/**/*.test.{ts,tsx}",
+    ],
   },
 });

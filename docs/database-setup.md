@@ -2,7 +2,7 @@
 
 ## Schema owner
 
-SQLAlchemy models in `apps/api/app/models.py` and Alembic migrations in `apps/api/alembic/` are the only authoritative backend schema. The web app contains no `@prisma/client` imports. The unused Prisma-only `packages/database` package and the manually maintained `databases/schema.sql` were removed because they duplicated a schema the API did not use and had already drifted (for example, key types and table constraints differed).
+SQLAlchemy models in `apps/api/app/infrastructure/models.py` and Alembic migrations in `apps/api/alembic/` are the only authoritative backend schema. The web app contains no `@prisma/client` imports. The unused Prisma-only `packages/database` package and the manually maintained `databases/schema.sql` were removed because they duplicated a schema the API did not use and had already drifted (for example, key types and table constraints differed).
 
 ## Setup and upgrades
 

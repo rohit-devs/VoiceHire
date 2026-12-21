@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { interviewService } from "@/lib/services";
+import { interviewService } from "@/features/interview";
 import { Button, Card, Input, Textarea } from "@/components/ui/primitives";
 
 export default function OnboardingPage() {

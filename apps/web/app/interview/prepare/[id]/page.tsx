@@ -3,8 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
-import { apiInterviewService as interviewService } from "@/lib/services/apiInterviewService";
-import { useInterviewStore } from "@/stores/interviewStore";
+import { apiInterviewService as interviewService, useInterviewStore } from "@/features/interview";
 import { ArrowRight, FileText, Target, Sparkles, Loader2, Activity, BarChart3 } from "lucide-react";
 import { Button, Card } from "@/components/ui/primitives";
 

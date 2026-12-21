@@ -3,20 +3,23 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
-import { apiInterviewService as interviewService } from "@/lib/services/apiInterviewService";
-import { useInterviewStore } from "@/stores/interviewStore";
-import { useInterviewWebSocket } from "@/hooks/useInterviewWebSocket";
-import { useAgoraVoice, type AgoraVoiceState } from "@/hooks/useAgoraVoice";
-import { getAuthToken } from "@/lib/services/apiInterviewService";
-import { VoiceOrb } from "@/components/interview/VoiceOrb";
-import { Loader2, ArrowRight, PhoneOff, Mic, MicOff } from "lucide-react";
-import { Button, Card, Textarea } from "@/components/ui/primitives";
 import {
-  RecordedAudioSpeechRecognitionProvider,
+  apiInterviewService as interviewService,
+  getAuthToken,
+  useInterviewStore,
+  VoiceOrb,
+} from "@/features/interview";
+import {
   BrowserSpeechSynthesisProvider,
+  RecordedAudioSpeechRecognitionProvider,
+  useAgoraVoice,
+  useInterviewWebSocket,
+  type AgoraVoiceState,
   type FinalSpeechSegment,
   type STTProvider,
-} from "@/lib/speech/speechProviders";
+} from "@/features/realtime-media";
+import { Loader2, ArrowRight, PhoneOff, Mic, MicOff } from "lucide-react";
+import { Button, Card, Textarea } from "@/components/ui/primitives";
 
 interface RoomTranscript {
   id: string;
@@ -36,7 +39,7 @@ export default function LiveInterviewPage() {
   const router = useRouter();
   const params = useParams();
   const interviewId = params.id as string;
-  const { setInterviewPhase, setSessionId } = useInterviewStore();
+  const { resetInterview, setInterviewPhase, setSessionId } = useInterviewStore();
 
   const [authToken, setAuthTokenState] = useState<string | null>(null);
 
@@ -277,13 +280,30 @@ export default function LiveInterviewPage() {
       });
       setLastSubmittedAnswer("");
       setOrbState(useRealVoice ? "speaking" : "idle");
-            if (nextQuestion.state === "completed") {
-        setInterviewPhase("processing");
-        try { disconnectWebSocket(); } catch {}
-        try { speechRecognitionRef.current?.stop(); } catch {}
-        try { speechSynthesisRef.current?.stop(); } catch {}
-        try { await leaveAgora(); } catch {}
-        router.push(`/interview/complete/${interviewId}`);
+      if (nextQuestion.state === "completed") {
+        const completedInterviewId = interviewId;
+        router.push(`/interview/complete/${completedInterviewId}`);
+        resetInterview();
+        try {
+          disconnectWebSocket();
+        } catch (cause) {
+          console.error("Failed to disconnect interview WebSocket.", cause);
+        }
+        try {
+          speechRecognitionRef.current?.stop();
+        } catch (cause) {
+          console.error("Failed to stop interview speech recognition.", cause);
+        }
+        try {
+          speechSynthesisRef.current?.stop();
+        } catch (cause) {
+          console.error("Failed to stop interview speech synthesis.", cause);
+        }
+        try {
+          await leaveAgora();
+        } catch (cause) {
+          console.error("Failed to leave Agora after interview completion.", cause);
+        }
       }
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : "Failed to submit answer or generate the next question.");
@@ -291,7 +311,7 @@ export default function LiveInterviewPage() {
     } finally {
       processingAnswerRef.current = false;
     }
-  }, [answerText, appendTranscript, disconnectWebSocket, interviewId, leaveAgora, router, sessionId, setInterviewPhase, useRealVoice]);
+  }, [answerText, appendTranscript, disconnectWebSocket, interviewId, leaveAgora, resetInterview, router, sessionId, setInterviewPhase, useRealVoice]);
 
   const retryQuestionGeneration = useCallback(async () => {
     if (!lastSubmittedAnswer) return;
@@ -382,26 +402,42 @@ export default function LiveInterviewPage() {
   ]);
 
   const handleEndInterview = async () => {
+    const completedInterviewId = interviewId;
     if (!window.confirm("End this interview and save the session?")) return;
     setActionError("");
     let endedWithError = false;
     try {
-      await interviewService.endInterview(interviewId);
+      await interviewService.endInterview(completedInterviewId);
     } catch (cause) {
       endedWithError = true;
       setActionError(cause instanceof Error ? cause.message : "Failed to end interview.");
     } finally {
-      setInterviewPhase("processing");
-      try { disconnectWebSocket(); } catch {}
-      try { speechRecognitionRef.current?.stop(); } catch {}
-      try { speechSynthesisRef.current?.stop(); } catch {}
-      try { await leaveAgora(); } catch {}
-      // Always navigate, even when the end call failed; flag it for the complete page.
       router.push(
         endedWithError
-          ? `/interview/complete/${interviewId}?ended=error`
-          : `/interview/complete/${interviewId}`,
+          ? `/interview/complete/${completedInterviewId}?ended=error`
+          : `/interview/complete/${completedInterviewId}`,
       );
+      resetInterview();
+      try {
+        disconnectWebSocket();
+      } catch (cause) {
+        console.error("Failed to disconnect interview WebSocket.", cause);
+      }
+      try {
+        speechRecognitionRef.current?.stop();
+      } catch (cause) {
+        console.error("Failed to stop interview speech recognition.", cause);
+      }
+      try {
+        speechSynthesisRef.current?.stop();
+      } catch (cause) {
+        console.error("Failed to stop interview speech synthesis.", cause);
+      }
+      try {
+        await leaveAgora();
+      } catch (cause) {
+        console.error("Failed to leave Agora after interview completion.", cause);
+      }
     }
   };
 

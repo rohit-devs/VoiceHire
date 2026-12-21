@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
-import { interviewService } from "@/lib/services";
+import { interviewService } from "@/features/interview";
 import type { CoachingPlan } from "@/types";
-import type { EvaluationReport } from "@/lib/services/interviewService";
+import type { EvaluationReport } from "@/features/interview";
 
 export default function CoachPage() {
   const [plan, setPlan] = useState<CoachingPlan | null>(null);

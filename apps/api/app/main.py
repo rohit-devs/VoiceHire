@@ -6,10 +6,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
-from app.config import settings
-from app.database import init_db, close_db
-from app.rate_limit import RateLimitMiddleware
-from app.routers import health, agora, interviews, evaluations, users, phase4, agora_events, stt
+from app.core import settings
+from app.infrastructure import init_db, close_db
+from app.core import RateLimitMiddleware
+from app.api.routers import health, agora, interviews, evaluations, users, phase4, agora_events, stt
 
 
 @asynccontextmanager

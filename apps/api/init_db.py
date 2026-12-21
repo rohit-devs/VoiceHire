@@ -4,7 +4,7 @@ Standalone script to initialize the database.
 Applies pending Alembic migrations for the configured database.
 """
 import asyncio
-from app.database import init_db, close_db
+from app.infrastructure import init_db, close_db
 
 
 async def main():
