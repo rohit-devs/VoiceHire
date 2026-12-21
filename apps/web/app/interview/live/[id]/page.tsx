@@ -8,7 +8,7 @@ import { useInterviewStore } from "@/stores/interviewStore";
 import { useInterviewWebSocket } from "@/features/realtime-media/useInterviewWebSocket";
 import { useAgoraVoice, type AgoraVoiceState } from "@/features/realtime-media/useAgoraVoice";
 import { getAuthToken } from "@/lib/services/apiInterviewService";
-import { VoiceOrb } from "@/components/interview/VoiceOrb";
+import { VoiceOrb } from "@/features/interview/VoiceOrb";
 import { Loader2, ArrowRight, PhoneOff, Mic, MicOff } from "lucide-react";
 import { Button, Card, Textarea } from "@/components/ui/primitives";
 import {
