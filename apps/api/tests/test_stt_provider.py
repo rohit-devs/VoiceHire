@@ -1,7 +1,7 @@
 import json
 from urllib.parse import parse_qs, urlparse
 
-from app.interview.stt_provider import DeepgramProvider
+from app.realtime.stt.streaming import DeepgramProvider
 
 
 def test_deepgram_provider_uses_nova_live_interim_configuration():
