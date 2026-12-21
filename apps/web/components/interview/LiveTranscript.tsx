@@ -1,6 +1,6 @@
 "use client";
 
-import type { TranscriptMessage } from "@/hooks/useInterviewWebSocket";
+import type { TranscriptMessage } from "@/features/realtime-media/useInterviewWebSocket";
 
 interface LiveTranscriptProps {
   messages: TranscriptMessage[];

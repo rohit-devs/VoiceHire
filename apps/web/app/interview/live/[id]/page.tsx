@@ -5,8 +5,8 @@ import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import { apiInterviewService as interviewService } from "@/lib/services/apiInterviewService";
 import { useInterviewStore } from "@/stores/interviewStore";
-import { useInterviewWebSocket } from "@/hooks/useInterviewWebSocket";
-import { useAgoraVoice, type AgoraVoiceState } from "@/hooks/useAgoraVoice";
+import { useInterviewWebSocket } from "@/features/realtime-media/useInterviewWebSocket";
+import { useAgoraVoice, type AgoraVoiceState } from "@/features/realtime-media/useAgoraVoice";
 import { getAuthToken } from "@/lib/services/apiInterviewService";
 import { VoiceOrb } from "@/components/interview/VoiceOrb";
 import { Loader2, ArrowRight, PhoneOff, Mic, MicOff } from "lucide-react";
@@ -16,7 +16,7 @@ import {
   BrowserSpeechSynthesisProvider,
   type FinalSpeechSegment,
   type STTProvider,
-} from "@/lib/speech/speechProviders";
+} from "@/features/realtime-media/speechProviders";
 
 interface RoomTranscript {
   id: string;
