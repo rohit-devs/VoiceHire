@@ -1,3 +1,4 @@
+
 """Bounded LLM provider implementations used by interviewer question generation."""
 
 from __future__ import annotations
@@ -12,12 +13,17 @@ from typing import Protocol
 from openai import AsyncOpenAI
 
 from app.config import settings
+from app.providers import ProviderError
 
 logger = logging.getLogger(__name__)
 
 
-class LLMUnavailable(RuntimeError):
-    """Raised after bounded provider retries are exhausted."""
+class LLMUnavailable(ProviderError):
+    """Raised after bounded provider retries are exhausted.
+
+    Subclass of ProviderError so callers catching ProviderError also
+    catch legacy LLM failures. Kept for backwards compat.
+    """
 
 
 @dataclass(frozen=True)
@@ -46,7 +52,11 @@ def create_groq_client() -> AsyncOpenAI:
 
 
 class GroqProvider:
-    """OpenAI-compatible Groq provider with one bounded retry."""
+    """Legacy OpenAI-client Groq provider with one bounded retry.
+
+    Kept for evaluation_engine which needs real token usage.
+    New code should use app.providers.get_llm_provider() + LegacyProviderAdapter.
+    """
 
     def __init__(
         self,
@@ -111,7 +121,8 @@ class GroqProvider:
                     await asyncio.sleep(0.5)
                     continue
                 if getattr(exc, "status_code", None) == 429 or any(
-                    marker in str(exc).lower() for marker in ("quota", "rate limit", "rate_limit")
+                    marker in str(exc).lower()
+                    for marker in ("quota", "rate limit", "rate_limit")
                 ):
                     raise LLMUnavailable(
                         "Groq's free-tier limit was reached. Try text input again later or start a demo interview."
@@ -135,7 +146,9 @@ class FakeProvider:
     ) -> Completion:
         payload = json.loads(user_content)
         conversation = payload["conversation"]
-        answers = [item["text"] for item in conversation if item["speaker"] == "candidate"]
+        answers = [
+            item["text"] for item in conversation if item["speaker"] == "candidate"
+        ]
         previous_questions = {
             self._normalize(item["text"])
             for item in conversation
@@ -146,32 +159,53 @@ class FakeProvider:
         focus = blueprint.get("interview_focus_areas") or [role]
 
         if not answers:
-            question = f"To start, how does your experience prepare you for the {role} role?"
+            question = (
+                f"To start, how does your experience prepare you for the {role} role?"
+            )
         else:
             answer = answers[-1].strip()
             normalized_answer = self._normalize(answer)
             if self._INJECTION.search(answer):
-                question = f"Let's focus on your experience for the {role} role. What relevant example would you like to discuss?"
+                question = (
+                    f"Let's focus on your experience for the {role} role. "
+                    "What relevant example would you like to discuss?"
+                )
             elif normalized_answer in {
                 "i don t know",
                 "i do not know",
                 "not sure",
                 "no idea",
             }:
-                question = "That's okay. What part of the problem would you explore first, and why?"
+                question = (
+                    "That's okay. What part of the problem would you explore first, and why?"
+                )
             elif len(answer.split()) < 8:
-                question = "Thanks for sharing that. Could you expand with one specific example from your experience?"
+                question = (
+                    "Thanks for sharing that. Could you expand with one specific "
+                    "example from your experience?"
+                )
             elif len(answer.split()) < 25:
                 quote = " ".join(answer.split()[:10]).rstrip(".,!?;:")
-                question = f"You mentioned “{quote}.” What trade-off did you consider when you took that approach?"
+                question = (
+                    f"You mentioned “{quote}.” What trade-off did you consider "
+                    "when you took that approach?"
+                )
             else:
                 area = focus[min(len(answers) - 1, len(focus) - 1)]
-                question = f"From the example you described, what would you change to improve your approach to {area}?"
+                question = (
+                    f"From the example you described, what would you change "
+                    f"to improve your approach to {area}?"
+                )
 
         if self._normalize(question) in previous_questions:
-            question = f"Considering your resume and the {role} role, what is one outcome from your experience you can quantify?"
+            question = (
+                f"Considering your resume and the {role} role, "
+                "what is one outcome from your experience you can quantify?"
+            )
         if self._normalize(question) in previous_questions:
-            question = f"What is one important lesson from your experience relevant to {role}?"
+            question = (
+                f"What is one important lesson from your experience relevant to {role}?"
+            )
 
         return Completion(
             text=question,
