@@ -1,3 +1,0 @@
-"""
-FastAPI Router Package
-"""

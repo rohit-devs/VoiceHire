@@ -1,33 +1,83 @@
-# Architecture Audit - Issue #6
+# VoiceHire Architecture
 
-Baseline: 75 API tests pass, CI green on main @ 4731739
-The initial audit was read-only. Frontend refactor phases 5–8 have since been completed.
+The frontend refactor is complete, and the backend is organized into domain modules.
+This structure preserves existing API routes, payload schemas, database models, and
+provider selection behavior.
 
-## Current state (verified Dec 21, 2026)
-### Frontend
-- `features/interview/` owns interview UI, state, service contracts, and API services.
-- `features/realtime-media/` owns Agora, WebSocket, and STT/TTS provider code.
-- The temporary old-path shims from phases 5–7 were removed in phase 8 after confirming there were no production or test imports.
-- `app/` remains the App Router route and page-composition layer.
+## Frontend
 
-### Backend - already partially domain-based
-- interview/, providers/, routers/, agora/ - already separated
-- Duplication (real coupling):
-    - providers/llm.py vs interview/llm_provider.py - two Groq providers
-    - providers/stt.py vs interview/stt_provider.py - two STT providers
-    - providers/legacy_adapter.py - bridges the two, check before unifying
-- websocket_manager.py at app/ top level - candidate for app/realtime/websocket/
+- `apps/web/app/` contains App Router routes and page composition.
+- `apps/web/features/interview/` owns interview UI, state, service contracts, and API services.
+- `apps/web/features/realtime-media/` owns Agora, WebSocket, and speech client code.
+- `apps/web/shared/` contains domain-independent UI and utilities.
 
-## Rules for later phases
-1. For future moves, use a temporary re-export shim while migrating consumers; remove it after a repository-wide search confirms no old-path imports remain. Preserve public behavior.
-2. No placeholder modules for unimplemented features (coding, TTS, video)
-3. Each move: full pytest + frontend tests + CI green before merge
+## Backend
 
-## Migration status
-- Frontend phases 5–8 are complete: realtime media and interview code is under feature modules, consumers use canonical imports, and unused path shims are removed.
-- Backend module moves and provider consolidation remain future work; preserve API contracts and provider defaults when undertaking them.
+- `apps/api/app/main.py` remains the FastAPI entry point.
+- `apps/api/app/api/routers/` owns HTTP/WebSocket routes, dependencies, and route schemas.
+- `apps/api/app/core/` owns settings, shared provider errors, and rate-limit middleware.
+- `apps/api/app/infrastructure/` owns SQLAlchemy models, database lifecycle, and idempotency.
+- `apps/api/app/modules/interviews/` owns interview orchestration, blueprint construction,
+  resume/JD extraction, prompts, and token budgets.
+- `apps/api/app/modules/evaluation/` owns response analysis, assessment, and voice metrics.
+- `apps/api/app/modules/realtime/` owns the WebSocket connection manager and Agora RTC tokens.
+- `apps/api/app/modules/speech/` owns prerecorded and streaming STT contracts and adapters.
+- `apps/api/app/modules/ai/` owns the LLM interface, provider factory, and adapters.
+- `apps/api/app/modules/auth/` owns Clerk verification and user identity mapping.
+- `apps/api/app/modules/shared/` contains cross-domain helpers, currently provider health.
+- `packages/prompts/` remains the only source of shared prompts.
+- User persistence remains in `infrastructure/models.py` and user endpoints remain in
+  `api/routers/users.py`; there is no independent user service to place in a new slice.
+- Session token accounting remains in `modules/interviews/` because it is coupled to
+  interview turns; no separate sessions service or empty placeholder module was created.
 
-## Remaining backend work
-- Move websocket_manager into realtime/websocket after mapping its imports and tests.
-- Decide and document the canonical LLM provider interface before consolidating implementations.
-- Decide and document the canonical STT provider interface before consolidating implementations.
+### Provider boundaries
+
+Interview/evaluation workflows depend on the `AIProvider` interface in
+`app/modules/ai/interfaces.py`. They receive providers from
+`app/modules/ai/factory.py` (`get_ai_provider`) or through dependency injection.
+The factory selects the Groq adapter or the explicitly selected demo adapter. A live
+provider error is surfaced as `ProviderError`; it never silently switches to simulated
+output. The Groq adapter owns its HTTP request, timeout, retry, and response parsing.
+
+Speech workflows use `AudioSTTProvider` for prerecorded audio and
+`StreamingSTTProvider` for live audio. The speech factory selects Deepgram, browser, or
+demo behavior for prerecorded transcription. Streaming Deepgram remains a separate
+adapter because its async chunk/callback contract differs from prerecorded transcription.
+
+In words:
+
+```text
+Interview/evaluation workflow
+  -> AIProvider interface
+  -> get_ai_provider factory
+  -> GroqAdapter OR explicitly selected DemoAdapter
+
+Speech route
+  -> AudioSTTProvider interface
+  -> get_stt_provider factory
+  -> DeepgramProvider OR BrowserSTT OR explicitly selected DemoSTT
+
+Live audio consumer
+  -> StreamingSTTProvider interface
+  -> DeepgramStreamingProvider
+```
+
+Only Groq and the existing demo behavior are implemented as AI adapters. Gemini and
+Ollama adapters are not present and were not added in this refactor.
+
+## Dependency rules
+
+1. API handlers own transport concerns; session/evaluation logic stays in domain modules.
+2. Cross-domain consumers import public module barrels, not another slice's internals.
+3. AI and speech provider implementations are selected through their factories or
+   injected through their interfaces.
+4. Demo output is used only when selected by the existing configuration or allowed demo
+   session flow; provider failures remain errors.
+5. New prompts belong in `packages/prompts/`; do not duplicate them in either app.
+
+## Verification
+
+The backend test baseline before the reorganization was 78 passing tests. After the
+reorganization, all 78 backend tests pass. See `docs/REFACTOR-MAPPING.md` for the
+old-to-new module map and check results.

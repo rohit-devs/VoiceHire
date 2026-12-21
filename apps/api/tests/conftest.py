@@ -29,7 +29,7 @@ def event_loop():
 @pytest.fixture(autouse=True)
 async def _init_db():
     """Initialize the test database before tests, and clean up after."""
-    from app.database import init_db, close_db
+    from app.infrastructure import init_db, close_db
     await init_db()
     yield
     await close_db()

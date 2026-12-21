@@ -4,10 +4,10 @@ import asyncio
 
 from sqlalchemy import select
 
-from app.auth import _DEMO_USER
-from app.config import settings
-from app.database import async_session
-from app.models import User
+from app.modules.auth import _DEMO_USER
+from app.core import settings
+from app.infrastructure import async_session
+from app.infrastructure import User
 
 
 async def seed_demo_user() -> None:
