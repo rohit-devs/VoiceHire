@@ -8,6 +8,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
 from app.config import settings
 from app.database import init_db, close_db
+from app.rate_limit import RateLimitMiddleware
 from app.routers import health, agora, interviews, evaluations, users, phase4, agora_events, stt
 
 
@@ -15,6 +16,8 @@ from app.routers import health, agora, interviews, evaluations, users, phase4, a
 async def lifespan(app: FastAPI):
     """Startup / shutdown events."""
     print("[Startup] VoiceHire backend starting...")
+    # Fail fast: never boot in production with unsafe settings.
+    settings.validate_production_config()
     await init_db()
     yield
     await close_db()
@@ -42,6 +45,9 @@ app.add_middleware(
     TrustedHostMiddleware,
     allowed_hosts=settings.allowed_hosts_list,
 )
+
+# ── Rate limits + body-size guard ──
+app.add_middleware(RateLimitMiddleware)
 
 # ── Routers ──
 app.include_router(health.router, prefix="/api/health")

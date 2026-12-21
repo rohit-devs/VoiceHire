@@ -277,12 +277,12 @@ export default function LiveInterviewPage() {
       });
       setLastSubmittedAnswer("");
       setOrbState(useRealVoice ? "speaking" : "idle");
-      if (nextQuestion.state === "completed") {
+            if (nextQuestion.state === "completed") {
         setInterviewPhase("processing");
-        disconnectWebSocket();
-        speechRecognitionRef.current?.stop();
-        speechSynthesisRef.current?.stop();
-        leaveAgora();
+        try { disconnectWebSocket(); } catch {}
+        try { speechRecognitionRef.current?.stop(); } catch {}
+        try { speechSynthesisRef.current?.stop(); } catch {}
+        try { await leaveAgora(); } catch {}
         router.push(`/interview/complete/${interviewId}`);
       }
     } catch (cause) {
@@ -384,16 +384,24 @@ export default function LiveInterviewPage() {
   const handleEndInterview = async () => {
     if (!window.confirm("End this interview and save the session?")) return;
     setActionError("");
+    let endedWithError = false;
     try {
       await interviewService.endInterview(interviewId);
-      setInterviewPhase("processing");
-      disconnectWebSocket();
-      speechRecognitionRef.current?.stop();
-      speechSynthesisRef.current?.stop();
-      await leaveAgora();
-      router.push(`/interview/complete/${interviewId}`);
     } catch (cause) {
+      endedWithError = true;
       setActionError(cause instanceof Error ? cause.message : "Failed to end interview.");
+    } finally {
+      setInterviewPhase("processing");
+      try { disconnectWebSocket(); } catch {}
+      try { speechRecognitionRef.current?.stop(); } catch {}
+      try { speechSynthesisRef.current?.stop(); } catch {}
+      try { await leaveAgora(); } catch {}
+      // Always navigate, even when the end call failed; flag it for the complete page.
+      router.push(
+        endedWithError
+          ? `/interview/complete/${interviewId}?ended=error`
+          : `/interview/complete/${interviewId}`,
+      );
     }
   };
 
@@ -404,7 +412,6 @@ export default function LiveInterviewPage() {
     if (!enableVoice) {
       speechSynthesisRef.current?.stop();
       speechRecognitionRef.current?.stop();
-      speechSynthesisRef.current?.stop();
       await leaveAgora();
       setOrbState("idle");
     } else if (isInterviewStarted) {

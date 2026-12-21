@@ -4,15 +4,29 @@ from typing import Dict, Set
 
 from fastapi import WebSocket, WebSocketDisconnect
 
+from app.config import settings
+
+
 class ConnectionManager:
     """Keeps each authenticated socket in exactly one interview-session room."""
 
     def __init__(self) -> None:
         self.active_connections: Dict[str, Set[WebSocket]] = {}
 
-    async def connect(self, session_id: str, websocket: WebSocket) -> None:
+    async def connect(self, session_id: str, websocket: WebSocket) -> bool:
+        """Accept and register socket if session is under the connection limit."""
+        session_conns = self.active_connections.get(session_id)
+        if (
+            session_conns is not None
+            and len(session_conns) >= settings.RATE_LIMIT_WS_MAX_CONNECTIONS_PER_SESSION
+        ):
+            return False
         await websocket.accept()
-        self.active_connections.setdefault(session_id, set()).add(websocket)
+        if session_conns is None:
+            session_conns = set()
+            self.active_connections[session_id] = session_conns
+        session_conns.add(websocket)
+        return True
 
     def disconnect(self, session_id: str, websocket: WebSocket) -> None:
         connections = self.active_connections.get(session_id)
@@ -24,7 +38,7 @@ class ConnectionManager:
 
     async def broadcast_transcript(self, session_id: str, message: dict) -> None:
         disconnected: set[WebSocket] = set()
-        for websocket in tuple(self.active_connections.get(session_id, set())):
+        for websocket in tuple(self.active_connections.get(session_id, ())):
             try:
                 await websocket.send_json(message)
             except (WebSocketDisconnect, RuntimeError, OSError):
@@ -44,7 +58,7 @@ class ConnectionManager:
         return list(self.active_connections)
 
     def get_connection_count(self, session_id: str) -> int:
-        return len(self.active_connections.get(session_id, set()))
+        return len(self.active_connections.get(session_id, ()))
 
 
 connection_manager = ConnectionManager()

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  getAuthMode,
   ROUTES,
   isAuthPage,
   isPublicPath,
@@ -11,6 +12,27 @@ import {
 const signedOut = { isAuthenticated: false, onboardingComplete: false };
 const newUser = { isAuthenticated: true, onboardingComplete: false };
 const member = { isAuthenticated: true, onboardingComplete: true };
+
+describe("getAuthMode", () => {
+  it("uses Clerk only when both keys are configured", () => {
+    expect(
+      getAuthMode({
+        CLERK_SECRET_KEY: "secret",
+        NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "publishable",
+      }),
+    ).toBe("clerk");
+    expect(getAuthMode({ CLERK_SECRET_KEY: "secret" })).toBe("unavailable");
+  });
+
+  it("enables local demo only for explicit development demo mode without keys", () => {
+    expect(
+      getAuthMode({ APP_ENV: "development", DEMO_MODE: "true" }),
+    ).toBe("local-demo");
+    expect(getAuthMode({ APP_ENV: "production", DEMO_MODE: "true" })).toBe(
+      "unavailable",
+    );
+  });
+});
 
 describe("path helpers", () => {
   it("treats landing and auth pages as public", () => {

@@ -11,8 +11,8 @@ from app.models import User
 
 
 async def seed_demo_user() -> None:
-    if not settings.DEMO_MODE:
-        raise RuntimeError("Demo seed refused: DEMO_MODE must be enabled.")
+    if not settings.demo_allowed:
+        raise RuntimeError("Demo seed refused: demo is only allowed in development.")
 
     async with async_session() as session:
         existing = await session.scalar(

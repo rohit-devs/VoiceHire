@@ -6,6 +6,7 @@ import logging
 import uuid
 import json
 import math
+import time
 from datetime import datetime, timezone
 from typing import Literal, Optional
 
@@ -188,7 +189,7 @@ async def _broadcast_voice_metrics(
 def _make_coordinator(is_demo: bool) -> PromptChainCoordinator | None:
     provider = get_llm_provider()
     if is_demo:
-        if not settings.DEMO_MODE:
+        if not settings.demo_allowed:
             return None
         provider = DemoProvider()
     elif provider.simulated:
@@ -283,7 +284,7 @@ async def create_interview_session(
     - `status`: Initial status (`created`)
     """
     try:
-        if session_data.is_demo and not settings.DEMO_MODE:
+        if session_data.is_demo and not settings.demo_allowed:
             raise HTTPException(status_code=403, detail="Simulated demo sessions are disabled")
         if session_data.candidate_profile_id:
             profile = await db.get(CandidateProfile, session_data.candidate_profile_id)
@@ -874,7 +875,7 @@ async def websocket_endpoint(
                 await websocket.close(code=1008)
                 return
             user_id = user_info["id"]
-        elif settings.DEMO_MODE and session.is_demo:
+        elif settings.demo_allowed and session.is_demo:
             user_id = _DEMO_USER["id"]
         else:
             await websocket.close(code=1008)
@@ -898,12 +899,27 @@ async def websocket_endpoint(
     finally:
         await db.close()
 
-    await connection_manager.connect(session_id, websocket)
+    if not await connection_manager.connect(session_id, websocket):
+        await websocket.close(code=1008)
+        return
     try:
         for event in replay_events:
             await websocket.send_json(event)
+        ws_count = 0
+        ws_window_start = time.monotonic()
         while True:
-            await websocket.receive_text()
+            text = await websocket.receive_text()
+            if len(text.encode()) > settings.RATE_LIMIT_WS_MAX_MESSAGE_BYTES:
+                await websocket.close(code=1009)
+                break
+            now = time.monotonic()
+            if now - ws_window_start >= 60:
+                ws_window_start, ws_count = now, 0
+            ws_count += 1
+            if ws_count > settings.RATE_LIMIT_WS_MAX_EVENTS_PER_MINUTE:
+                await websocket.close(code=1008)
+                break
+            
     except WebSocketDisconnect:
         connection_manager.disconnect(session_id, websocket)
     except (RuntimeError, OSError):

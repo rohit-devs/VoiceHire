@@ -1,24 +1,25 @@
 """
 Auth: verifies Clerk JWT and maps Clerk identity to a persistent database user.
 
-In demo mode (local development only), a demo user is returned without a valid token.
-In production, a valid Bearer token is required on every protected endpoint
-and WebSocket connection.
+In demo mode (development only), a demo user is returned without a valid token.
+Outside development, DEMO_MODE fails closed (HTTP 503) and a valid Bearer token
+is required on every protected endpoint and WebSocket connection.
 """
 
 import logging
 import time
 from typing import Optional
-from fastapi import Request, HTTPException, Depends, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-import jwt
+
 import httpx
+import jwt
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.database import get_db, async_session
+from app.database import async_session, get_db
 from app.models import User
 
 logger = logging.getLogger(__name__)
@@ -64,6 +65,7 @@ async def _verify_clerk_token(token: str) -> dict:
         unverified = jwt.get_unverified_header(token)
     except jwt.PyJWTError as exc:
         raise HTTPException(status_code=401, detail=f"Invalid token: {exc}") from exc
+
     kid = unverified.get("kid")
     key_data = next((k for k in jwks.get("keys", []) if k.get("kid") == kid), None)
     if not key_data:
@@ -85,9 +87,9 @@ async def _verify_clerk_token(token: str) -> dict:
         "id": payload.get("sub", "unknown"),
         "email": payload.get("email", payload.get("email_address", "unknown")),
         "clerk_id": payload.get("sub", "unknown"),
-        "first_name": payload.get("given_name", None),
-        "last_name": payload.get("family_name", None),
-        "avatar_url": payload.get("picture", None),
+        "first_name": payload.get("given_name"),
+        "last_name": payload.get("family_name"),
+        "avatar_url": payload.get("picture"),
     }
 
 
@@ -96,10 +98,9 @@ async def _upsert_user(user_info: dict, db: Optional[AsyncSession] = None) -> di
 
     Works with both SQLite and PostgreSQL schemas.
     """
-    own_session = False
-    if db is None:
+    own_session = db is None
+    if own_session:
         db = async_session()
-        own_session = True
     try:
         user = await db.scalar(select(User).where(User.clerk_id == user_info["clerk_id"]))
         if user is None:
@@ -138,16 +139,23 @@ async def get_current_user(
     """
     FastAPI dependency that returns the authenticated user as a dict.
 
-    In demo mode (local development only): returns the demo user without requiring a token.
-    In production: requires a valid Clerk JWT Bearer token.
+    In demo mode (development only): returns the demo user without requiring a token.
+    Outside development: DEMO_MODE fails closed; requires a valid Clerk JWT Bearer token.
     """
-    # ── Demo mode: Clerk not configured OR local development with DEMO_MODE ──
-    if not settings.clerk_enabled or (settings.DEMO_MODE and not credentials):
-        if settings.DEMO_MODE:
-            await _upsert_user(_DEMO_USER, db)
-            return _DEMO_USER.copy()
+    # ── Fail closed: DEMO_MODE outside development is a misconfiguration ──
+    if settings.DEMO_MODE and not settings.demo_allowed:
+        logger.error("DEMO_MODE is enabled outside development - refusing demo auth")
+        raise HTTPException(
+            status_code=503,
+            detail="Demo mode is not available in this environment",
+        )
 
-    # ── Production: token required ──
+    # ── Demo mode: development only ──
+    if settings.demo_allowed and not credentials:
+        await _upsert_user(_DEMO_USER, db)
+        return _DEMO_USER.copy()
+
+    # ── Token required ──
     if not credentials or not credentials.credentials:
         raise HTTPException(status_code=401, detail="Bearer token required")
 
@@ -158,14 +166,17 @@ async def get_current_user(
     except HTTPException:
         raise
     except Exception as exc:
-        if settings.DEMO_MODE:
-            logger.warning(f"Token verification error (demo fallback): {exc}")
+        if settings.demo_allowed:
+            logger.warning("Token verification error (demo fallback): %s", exc)
             await _upsert_user(_DEMO_USER, db)
             return _DEMO_USER.copy()
-        raise HTTPException(status_code=503, detail=f"Auth service unavailable: {exc}")
+        raise HTTPException(
+            status_code=503,
+            detail=f"Auth service unavailable: {exc}",
+        ) from exc
 
     await _upsert_user(user_info, db)
-    logger.info(f"Authenticated user: {user_info['id']}")
+    logger.info("Authenticated user: %s", user_info["id"])
     return user_info
 
 

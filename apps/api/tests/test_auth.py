@@ -3,21 +3,23 @@ Regression tests for authentication and authorization.
 
 Covers:
 - Unauthenticated requests -> 401
-- Invalid token -> 401 (in non-demo mode)
+- Invalid token -> 401
 - Valid demo user -> 200 (in demo mode)
+- Production + DEMO_MODE -> 503 (fail closed)
 - Cross-user access -> 403
 """
+
 import uuid
 
 import pytest
 import pytest_asyncio
-from httpx import AsyncClient, ASGITransport
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 
+from app.auth import _DEMO_USER
 from app.config import settings
 from app.database import async_session
 from app.main import app
-from app.auth import _DEMO_USER
 from app.models import InterviewSession, User
 
 
@@ -44,18 +46,14 @@ class TestAuthDemoMode:
     """When DEMO_MODE=True, requests without a token should succeed."""
 
     @pytest.mark.asyncio
-    async def test_create_session_without_token_demo(self, client):
-        """In demo mode, creating a session without a Bearer token should return 200/201."""
+    async def test_create_session_with_invalid_token_demo(self, client):
+        """In demo mode, an invalid Bearer token must be rejected, not fallback to demo user."""
         response = await client.post(
             "/api/interviews/sessions",
             json={"role": "Backend Engineer", "difficulty": "medium"},
+            headers={"Authorization": "Bearer invalid.token.here"},
         )
-        assert response.status_code in (200, 201), response.text
-        data = response.json()
-        assert data["id"]
-        assert data["agora_channel"].startswith("vh-")
-        assert data["role"] == "Backend Engineer"
-        assert data["status"] == "created"
+        assert response.status_code == 401, response.text
 
     @pytest.mark.asyncio
     async def test_create_session_persists_demo_user_ownership(self, client):
@@ -96,16 +94,6 @@ class TestAuthDemoMode:
         """Missing required request data is rejected by Pydantic validation."""
         response = await client.post("/api/interviews/sessions", json={})
         assert response.status_code == 422, response.text
-
-    @pytest.mark.asyncio
-    async def test_create_session_with_invalid_token_demo(self, client):
-        """In demo mode, an invalid Bearer token should still work (fallback to demo user)."""
-        response = await client.post(
-            "/api/interviews/sessions",
-            json={"role": "Backend Engineer", "difficulty": "medium"},
-            headers={"Authorization": "Bearer invalid.token.here"},
-        )
-        assert response.status_code in (200, 201), response.text
 
     @pytest.mark.asyncio
     async def test_get_current_user_profile_demo(self, client):
@@ -240,3 +228,34 @@ class TestOwnership:
             await db.commit()
         finally:
             await db.close()
+
+
+class TestAuthProductionFailClosed:
+    """DEMO_MODE=True + APP_ENV=production must fail closed with 503."""
+
+    @pytest.fixture(autouse=True)
+    async def _set_production_demo(self):
+        original_env = settings.APP_ENV
+        original_demo = settings.DEMO_MODE
+        settings.APP_ENV = "production"
+        settings.DEMO_MODE = True
+        yield
+        settings.APP_ENV = original_env
+        settings.DEMO_MODE = original_demo
+
+    @pytest.mark.asyncio
+    async def test_production_demo_without_token_rejected(self, client):
+        response = await client.post(
+            "/api/interviews/sessions",
+            json={"role": "Backend Engineer", "difficulty": "medium"},
+        )
+        assert response.status_code == 503, response.text
+
+    @pytest.mark.asyncio
+    async def test_production_demo_with_token_rejected(self, client):
+        response = await client.post(
+            "/api/interviews/sessions",
+            json={"role": "Backend Engineer", "difficulty": "medium"},
+            headers={"Authorization": "Bearer invalid.token.here"},
+        )
+        assert response.status_code == 503, response.text
