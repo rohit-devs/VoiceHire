@@ -6,12 +6,37 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.websockets import WebSocketDisconnect
 
+from app import auth
 from app.agora import tokens as agora
 from app.config import settings
 from app.database import async_session
 from app.main import app
 from app.models import Transcript
 from app.websocket_manager import connection_manager
+
+DEFAULT_SESSION_PAYLOAD = {
+    "role": "Backend Engineer",
+    "resume_text": "Built Python APIs.",
+    "job_category": "backend engineering",
+    "is_demo": True,
+    "duration_seconds": 300,
+}
+
+
+@pytest.fixture
+def demo_mode(monkeypatch):
+    monkeypatch.setattr(settings, "DEMO_MODE", True)
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "")
+
+
+async def create_session(client: AsyncClient, payload: dict | None = None, *, start: bool = False) -> dict:
+    created = await client.post("/api/interviews/sessions", json=payload or DEFAULT_SESSION_PAYLOAD)
+    assert created.status_code == 200, created.text
+    data = created.json()
+    if start:
+        started = await client.post(f"/api/interviews/sessions/{data['id']}/start")
+        assert started.status_code == 200, started.text
+    return data
 
 
 def test_agora_token_uses_absolute_expiry_and_rejects_long_lifetime(monkeypatch):
@@ -41,9 +66,7 @@ def test_agora_token_uses_absolute_expiry_and_rejects_long_lifetime(monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_token_is_limited_to_owned_interview_session_and_session_channel(monkeypatch):
-    monkeypatch.setattr(settings, "DEMO_MODE", True)
-    monkeypatch.setattr(settings, "GROQ_API_KEY", "")
+async def test_token_is_limited_to_owned_interview_session_and_session_channel(monkeypatch, demo_mode):
     monkeypatch.setattr(settings, "AGORA_APP_ID", "a" * 32)
     monkeypatch.setattr(settings, "AGORA_APP_CERTIFICATE", "server-only")
     monkeypatch.setattr(settings, "AGORA_TOKEN_EXPIRATION", 7200)
@@ -54,28 +77,17 @@ async def test_token_is_limited_to_owned_interview_session_and_session_channel(m
         return "signed-token"
 
     monkeypatch.setattr("app.routers.agora.generate_agora_token", fake_token)
-    async with AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://localhost"
-    ) as client:
-        created = await client.post(
-            "/api/interviews/sessions",
-            json={
-                "role": "Backend Engineer",
-                "resume_text": "Built Python APIs.",
-                "job_category": "backend engineering",
-                "is_demo": True,
-                "duration_seconds": 300,
-            },
-        )
-        assert created.status_code == 200, created.text
-        session_id = created.json()["id"]
-        before_start = await client.post(
-            "/api/agora/token", json={"session_id": session_id}
-        )
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://localhost") as client:
+        session = await create_session(client, start=False)
+        session_id = session["id"]
+        channel = session["agora_channel"]
+
+        before_start = await client.post("/api/agora/token", json={"session_id": session_id})
         assert before_start.status_code == 409
 
         started = await client.post(f"/api/interviews/sessions/{session_id}/start")
         assert started.status_code == 200, started.text
+
         response = await client.post(
             "/api/agora/token",
             json={"session_id": session_id, "channel_name": "attacker-channel"},
@@ -83,52 +95,40 @@ async def test_token_is_limited_to_owned_interview_session_and_session_channel(m
         assert response.status_code == 200, response.text
         assert response.json() == {
             "token": "signed-token",
-            "channel_name": created.json()["agora_channel"],
+            "channel_name": channel,
             "uid": 1,
             "app_id": "a" * 32,
             "expires_in_seconds": 3600,
         }
-        assert calls == [(created.json()["agora_channel"], 1, "publisher", 3600)]
+        assert calls == [(channel, 1, "publisher", 3600)]
         assert "certificate" not in response.json()
 
-        missing = await client.post(
-            "/api/agora/token", json={"session_id": str(uuid4())}
-        )
+        missing = await client.post("/api/agora/token", json={"session_id": str(uuid4())})
         assert missing.status_code == 404
 
 
 @pytest.mark.asyncio
-async def test_missing_agora_credentials_returns_text_fallback_error(monkeypatch):
-    monkeypatch.setattr(settings, "DEMO_MODE", True)
+async def test_missing_agora_credentials_returns_text_fallback_error(monkeypatch, demo_mode):
     monkeypatch.setattr(settings, "AGORA_APP_ID", "")
     monkeypatch.setattr(settings, "AGORA_APP_CERTIFICATE", "")
-    async with AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://localhost"
-    ) as client:
-        created = await client.post(
-            "/api/interviews/sessions",
-            json={
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://localhost") as client:
+        session = await create_session(
+            client,
+            {
                 "role": "Backend Engineer",
                 "resume_text": "Built Python APIs.",
                 "job_category": "backend engineering",
                 "is_demo": True,
             },
+            start=True,
         )
-        assert created.status_code == 200, created.text
-        session_id = created.json()["id"]
-        started = await client.post(f"/api/interviews/sessions/{session_id}/start")
-        assert started.status_code == 200, started.text
-        response = await client.post(
-            "/api/agora/token", json={"session_id": session_id}
-        )
+        response = await client.post("/api/agora/token", json={"session_id": session["id"]})
         assert response.status_code == 503
         assert "continue with text input" in response.json()["detail"].lower()
 
 
 @pytest.mark.asyncio
-async def test_duplicate_final_segment_is_persisted_and_broadcast_once(monkeypatch):
-    monkeypatch.setattr(settings, "DEMO_MODE", True)
-    monkeypatch.setattr(settings, "GROQ_API_KEY", "")
+async def test_duplicate_final_segment_is_persisted_and_broadcast_once(monkeypatch, demo_mode):
     message_id = str(uuid4())
     candidate_broadcasts = []
     metrics_broadcasts = []
@@ -140,22 +140,9 @@ async def test_duplicate_final_segment_is_persisted_and_broadcast_once(monkeypat
             metrics_broadcasts.append((session_id, message))
 
     monkeypatch.setattr(connection_manager, "broadcast_transcript", record_broadcast)
-    async with AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://localhost"
-    ) as client:
-        created = await client.post(
-            "/api/interviews/sessions",
-            json={
-                "role": "Backend Engineer",
-                "resume_text": "Built Python APIs.",
-                "job_category": "backend engineering",
-                "is_demo": True,
-                "duration_seconds": 300,
-            },
-        )
-        session_id = created.json()["id"]
-        started = await client.post(f"/api/interviews/sessions/{session_id}/start")
-        assert started.status_code == 200, started.text
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://localhost") as client:
+        session = await create_session(client, start=True)
+        session_id = session["id"]
         answer = {
             "speaker": "candidate",
             "message": "Um, I built a Python API.",
@@ -163,12 +150,8 @@ async def test_duplicate_final_segment_is_persisted_and_broadcast_once(monkeypat
             "duration_ms": 4000,
             "language": "en",
         }
-        first = await client.post(
-            f"/api/interviews/sessions/{session_id}/transcript", json=answer
-        )
-        duplicate = await client.post(
-            f"/api/interviews/sessions/{session_id}/transcript", json=answer
-        )
+        first = await client.post(f"/api/interviews/sessions/{session_id}/transcript", json=answer)
+        duplicate = await client.post(f"/api/interviews/sessions/{session_id}/transcript", json=answer)
         assert first.status_code == 200, first.text
         assert duplicate.status_code == 200, duplicate.text
         assert duplicate.json()["idempotent"] is True
@@ -181,20 +164,12 @@ async def test_duplicate_final_segment_is_persisted_and_broadcast_once(monkeypat
 
         async with async_session() as db:
             rows = list(
-                (
-                    await db.scalars(
-                        select(Transcript).where(Transcript.message_id == message_id)
-                    )
-                ).all()
+                (await db.scalars(select(Transcript).where(Transcript.message_id == message_id))).all()
             )
             assert len(rows) == 1
 
 
-def test_websocket_replays_final_segments_and_rejects_other_users(monkeypatch):
-    monkeypatch.setattr(settings, "DEMO_MODE", True)
-    monkeypatch.setattr(settings, "GROQ_API_KEY", "")
-    from app import auth
-
+def test_websocket_replays_final_segments_and_rejects_other_users(monkeypatch, demo_mode):
     async def verify_other_user(_token):
         return {
             "id": "other-user",
@@ -204,24 +179,19 @@ def test_websocket_replays_final_segments_and_rejects_other_users(monkeypatch):
 
     monkeypatch.setattr(auth, "_verify_clerk_token", verify_other_user)
     with TestClient(app, base_url="http://localhost") as client:
-        created = client.post(
-            "/api/interviews/sessions",
-            json={
-                "role": "Backend Engineer",
-                "resume_text": "Built Python APIs.",
-                "job_category": "backend engineering",
-                "is_demo": True,
-                "duration_seconds": 300,
-            },
-        )
+        created = client.post("/api/interviews/sessions", json=DEFAULT_SESSION_PAYLOAD)
         assert created.status_code == 200, created.text
         demo_session_id = created.json()["id"]
         started = client.post(f"/api/interviews/sessions/{demo_session_id}/start")
         assert started.status_code == 200, started.text
+
         with client.websocket_connect(
             f"/api/interviews/sessions/{demo_session_id}/ws?after_sequence=0",
             headers={"host": "localhost"},
         ) as websocket:
+            websocket.send_json({"type": "auth", "token": None})
+            auth_ok = websocket.receive_json()
+            assert auth_ok["type"] == "auth_success"
             replayed = websocket.receive_json()
             assert replayed["type"] == "transcript"
             assert replayed["speaker"] == "interviewer"
@@ -242,12 +212,14 @@ def test_websocket_replays_final_segments_and_rejects_other_users(monkeypatch):
         assert other.status_code == 200, other.text
         other_session_id = other.json()["id"]
         assert other.json()["is_demo"] is False
+
         report_response = client.get(
             f"/api/evaluations/sessions/{other_session_id}/report",
             headers={"Authorization": "Bearer other-token"},
         )
         assert report_response.status_code == 404
         assert "not been generated" in report_response.json()["detail"]
+
         reports_response = client.get(
             "/api/evaluations/user/reports",
             headers={"Authorization": "Bearer other-token"},
@@ -258,13 +230,12 @@ def test_websocket_replays_final_segments_and_rejects_other_users(monkeypatch):
         async def verify_candidate_token(_token):
             return {"id": "demo-user-001"}
 
-        monkeypatch.setattr(
-            "app.routers.interviews._verify_clerk_token", verify_candidate_token
-        )
+        monkeypatch.setattr("app.routers.interviews._verify_clerk_token", verify_candidate_token)
         with pytest.raises(WebSocketDisconnect) as closed:
             with client.websocket_connect(
-                f"/api/interviews/sessions/{other_session_id}/ws?token=valid",
+                f"/api/interviews/sessions/{other_session_id}/ws?after_sequence=0",
                 headers={"host": "localhost"},
-            ):
-                pass
+            ) as websocket:
+                websocket.send_json({"type": "auth", "token": "valid"})
+                websocket.receive_json()
         assert closed.value.code == 1008
