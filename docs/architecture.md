@@ -1,13 +1,14 @@
-# Architecture Audit - Issue #6 Phase 1
+# Architecture Audit - Issue #6
 
 Baseline: 75 API tests pass, CI green on main @ 4731739
-No code moved in this PR - audit only.
+The initial audit was read-only. Frontend refactor phases 5–8 have since been completed.
 
 ## Current state (verified Dec 21, 2026)
-### Frontend - already partially feature-based
-- components/interview/, dashboard/, layout/, ui/ - already separated
-- hooks/ has only 3 files: useAgoraVoice, useInterviewWebSocket (+ test)
-- Issue mentions useAgoraRTC.ts / useFetchAgoraToken.ts - DO NOT EXIST, do not create placeholders
+### Frontend
+- `features/interview/` owns interview UI, state, service contracts, and API services.
+- `features/realtime-media/` owns Agora, WebSocket, and STT/TTS provider code.
+- The temporary old-path shims from phases 5–7 were removed in phase 8 after confirming there were no production or test imports.
+- `app/` remains the App Router route and page-composition layer.
 
 ### Backend - already partially domain-based
 - interview/, providers/, routers/, agora/ - already separated
@@ -18,12 +19,15 @@ No code moved in this PR - audit only.
 - websocket_manager.py at app/ top level - candidate for app/realtime/websocket/
 
 ## Rules for later phases
-1. One move per PR, with re-export shim at old path, no API change
+1. For future moves, use a temporary re-export shim while migrating consumers; remove it after a repository-wide search confirms no old-path imports remain. Preserve public behavior.
 2. No placeholder modules for unimplemented features (coding, TTS, video)
 3. Each move: full pytest + frontend tests + CI green before merge
 
-## Proposed order
-- Phase 2: websocket_manager -> realtime/websocket/ + shim
-- Phase 3: unify LLM providers (decide one canonical)
-- Phase 4: unify STT providers
-- Phase 5: frontend hooks -> features/realtime-media/ + re-exports
+## Migration status
+- Frontend phases 5–8 are complete: realtime media and interview code is under feature modules, consumers use canonical imports, and unused path shims are removed.
+- Backend module moves and provider consolidation remain future work; preserve API contracts and provider defaults when undertaking them.
+
+## Remaining backend work
+- Move websocket_manager into realtime/websocket after mapping its imports and tests.
+- Decide and document the canonical LLM provider interface before consolidating implementations.
+- Decide and document the canonical STT provider interface before consolidating implementations.

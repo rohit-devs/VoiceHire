@@ -30,6 +30,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/features/interview", () => ({
   apiInterviewService: mocks.apiInterviewService,
   getAuthToken: mocks.getAuthToken,
+  VoiceOrb: () => null,
   useInterviewStore: () => ({
     resetInterview: mocks.resetInterview,
     setInterviewPhase: mocks.setInterviewPhase,
@@ -37,7 +38,7 @@ vi.mock("@/features/interview", () => ({
   }),
 }));
 
-vi.mock("@/features/realtime-media/useInterviewWebSocket", () => ({
+vi.mock("@/features/realtime-media", () => ({
   useInterviewWebSocket: () => ({
     connect: mocks.connectWebSocket,
     disconnect: mocks.disconnectWebSocket,
@@ -46,9 +47,6 @@ vi.mock("@/features/realtime-media/useInterviewWebSocket", () => ({
     metrics: null,
     transcripts: [],
   }),
-}));
-
-vi.mock("@/features/realtime-media/useAgoraVoice", () => ({
   useAgoraVoice: () => ({
     audioLevel: 0,
     error: null,
@@ -61,9 +59,6 @@ vi.mock("@/features/realtime-media/useAgoraVoice", () => ({
     state: "idle",
     unmute: mocks.unmuteAgora,
   }),
-}));
-
-vi.mock("@/features/realtime-media/speechProviders", () => ({
   BrowserSpeechSynthesisProvider: class {
     supported = false;
     voices = [];
@@ -74,10 +69,6 @@ vi.mock("@/features/realtime-media/speechProviders", () => ({
     start = vi.fn();
     stop = vi.fn();
   },
-}));
-
-vi.mock("@/features/interview/VoiceOrb", () => ({
-  VoiceOrb: () => null,
 }));
 
 describe("live interview completion", () => {

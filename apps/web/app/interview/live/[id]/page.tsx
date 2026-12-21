@@ -7,18 +7,19 @@ import {
   apiInterviewService as interviewService,
   getAuthToken,
   useInterviewStore,
+  VoiceOrb,
 } from "@/features/interview";
-import { useInterviewWebSocket } from "@/features/realtime-media/useInterviewWebSocket";
-import { useAgoraVoice, type AgoraVoiceState } from "@/features/realtime-media/useAgoraVoice";
-import { VoiceOrb } from "@/features/interview/VoiceOrb";
-import { Loader2, ArrowRight, PhoneOff, Mic, MicOff } from "lucide-react";
-import { Button, Card, Textarea } from "@/components/ui/primitives";
 import {
-  RecordedAudioSpeechRecognitionProvider,
   BrowserSpeechSynthesisProvider,
+  RecordedAudioSpeechRecognitionProvider,
+  useAgoraVoice,
+  useInterviewWebSocket,
+  type AgoraVoiceState,
   type FinalSpeechSegment,
   type STTProvider,
-} from "@/features/realtime-media/speechProviders";
+} from "@/features/realtime-media";
+import { Loader2, ArrowRight, PhoneOff, Mic, MicOff } from "lucide-react";
+import { Button, Card, Textarea } from "@/components/ui/primitives";
 
 interface RoomTranscript {
   id: string;

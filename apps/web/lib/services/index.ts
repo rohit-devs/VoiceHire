@@ -2,9 +2,9 @@ import {
   apiInterviewService,
   setAuthToken,
   setAuthTokenProvider,
-} from "@/features/interview/apiInterviewService";
+} from "@/features/interview";
 
 export { setAuthToken, setAuthTokenProvider };
 export const interviewService = apiInterviewService;
 
-export type { InterviewService } from "@/features/interview/interviewService.types";
+export type { InterviewService } from "@/features/interview";

@@ -3,23 +3,29 @@
 This migration keeps the existing pnpm workspace roots: `apps/web` and `apps/api`.
 Moves are incremental; files stay in their current location until imports and focused
 checks can be updated in the same batch. No empty feature directories are required.
+Frontend phases 5–8 are complete. Temporary old-path shims were removed after a
+repository-wide import search found no production or test consumers. Backend entries
+remain proposed unless noted otherwise.
 
 ## Frontend
 
-| Current path | Target path | Notes |
+| Current or previous path | Target or disposition | Notes |
 | --- | --- | --- |
 | `apps/web/components/dashboard/*` | `apps/web/features/dashboard/components/*` | Dashboard-owned UI |
-| `apps/web/components/interview/*` | `apps/web/features/interview/components/*` | Interview-owned UI |
+| `apps/web/components/interview/*` | `apps/web/features/interview/*` | Moved in Phase 6; unused old-path barrel removed in Phase 8 |
 | `apps/web/components/AuthFallback.tsx`, `ClerkTokenSync.tsx` | `apps/web/features/auth/components/` | Authentication UI/integration |
 | `apps/web/components/layout/*` | `apps/web/shared/components/layout/` | App-wide layout |
 | `apps/web/components/ui/*` | `apps/web/shared/components/ui/` | Reusable UI primitives |
-| `apps/web/hooks/useAgoraVoice.ts` and its test | `apps/web/features/realtime-media/audio/hooks/` | RTC lifecycle hook and focused test |
-| `apps/web/hooks/useInterviewWebSocket.ts` | `apps/web/features/realtime-media/websocket/hooks/` | Interview socket transport and event types |
-| `apps/web/lib/speech/*` | `apps/web/features/speech/` | Existing STT/TTS provider boundary; split only if it improves ownership |
-| `apps/web/stores/interviewStore.ts` | `apps/web/features/interview/stores/` | Interview state |
+| `apps/web/hooks/useAgoraVoice.ts` and its test | `apps/web/features/realtime-media/useAgoraVoice.ts` and its test | Moved in Phase 5; old-path shim removed in Phase 8 |
+| `apps/web/hooks/useInterviewWebSocket.ts` | `apps/web/features/realtime-media/useInterviewWebSocket.ts` | Moved in Phase 5; old-path shim removed in Phase 8 |
+| `apps/web/lib/speech/speechProviders.ts` | `apps/web/features/realtime-media/speechProviders.ts` | Moved in Phase 5; old-path shim removed in Phase 8 |
+| `apps/web/stores/interviewStore.ts` | `apps/web/features/interview/interviewStore.ts` | Moved in Phase 7; old-path shim removed in Phase 8 |
+| `apps/web/lib/services/interviewService.ts` | `apps/web/features/interview/interviewService.types.ts` | Moved in Phase 7; renamed to clarify that it contains types |
+| `apps/web/lib/services/apiInterviewService.ts` and its test | `apps/web/features/interview/apiInterviewService.ts` and its test | Moved in Phase 7; old-path shims removed in Phase 8 |
+| `apps/web/lib/services/index.ts` | Retained at the old path | Public compatibility facade retained; no in-repository imports remain |
 | `apps/web/lib/auth-mode.*` | `apps/web/features/auth/` | Auth-mode logic and test |
 | `apps/web/lib/utils.ts` | `apps/web/shared/utils/` | Move only after confirming its helpers are domain-independent |
-| `apps/web/lib/services/*`, `apps/web/types/index.ts` | Deferred pending a safe domain split | Current service and type modules span multiple UI domains; do not mislabel them as interview-only or shared |
+| `apps/web/types/index.ts` | Deferred pending a safe domain split | Types span multiple UI domains; do not mislabel them as interview-only or shared |
 | `apps/web/app/*` | Remains under `apps/web/app/` | Preserve App Router routes; extract behavior only when a focused move is safe |
 | `apps/web/e2e/*`, config, middleware, public assets | Remain in place | Tests and application configuration/assets are not feature modules |
 
