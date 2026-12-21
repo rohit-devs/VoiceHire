@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     )
 
     # ── Runtime ──
-    APP_ENV: str = "development"
+    APP_ENV: str = "production"
     DEMO_MODE: bool = False
 
     # ── Database ──

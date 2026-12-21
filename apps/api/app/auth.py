@@ -1,7 +1,7 @@
 """
 Auth: verifies Clerk JWT and maps Clerk identity to a persistent database user.
 
-In demo mode (development only), a demo user is returned without a valid token.
+In demo mode (development only), a demo user is returned when no token is provided.
 Outside development, DEMO_MODE fails closed (HTTP 503) and a valid Bearer token
 is required on every protected endpoint and WebSocket connection.
 """
@@ -166,10 +166,6 @@ async def get_current_user(
     except HTTPException:
         raise
     except Exception as exc:
-        if settings.demo_allowed:
-            logger.warning("Token verification error (demo fallback): %s", exc)
-            await _upsert_user(_DEMO_USER, db)
-            return _DEMO_USER.copy()
         raise HTTPException(
             status_code=503,
             detail=f"Auth service unavailable: {exc}",
