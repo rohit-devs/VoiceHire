@@ -35,8 +35,7 @@ function getStateMeta(state?: string) {
       };
     default:
       return {
-        label: state ? state.replaceAll("_", " ") : "Status unavailable",
-        dotClass: "bg-slate-400",
+        label: state ? state.replace(/_/g, " ") : "Status unavailable",        dotClass: "bg-slate-400",
         textClass: "text-muted-foreground",
       };
   }
@@ -107,8 +106,7 @@ export function RecentInterviews({ interviews }: RecentInterviewsProps) {
                       <span
                         className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ${typeClass}`}
                       >
-                        {interview.interviewType.replaceAll("_", " ")}
-                      </span>
+                        {interview.interviewType.replace(/_/g, " ")}                      </span>
 
                       {interview.isDemo && (
                         <span className="shrink-0 whitespace-nowrap text-[10px] font-medium text-amber-200/90">
