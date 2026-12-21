@@ -4,8 +4,8 @@ Env vars:
   LLM_PROVIDER      auto | groq | demo        (default: auto)
   GROQ_API_KEY      key from console.groq.com
   GROQ_BASE_URL     default https://api.groq.com/openai/v1
-  GROQ_MODEL_LIVE   fast model for live interviewer turns
-  GROQ_MODEL_REPORT stronger model for evaluation/reports
+  GROQ_FAST_MODEL   fast model for live interviewer turns
+  GROQ_STRONG_MODEL stronger model for evaluation/reports
   DEMO_MODE         true forces the demo provider when LLM_PROVIDER=auto
 
 Model names change over time. Check Groq's model list and override via env.
@@ -207,9 +207,11 @@ def get_llm_provider() -> "GroqProvider | DemoProvider":
         return DemoProvider()
     if not key:
         raise ProviderError("LLM_PROVIDER=groq but GROQ_API_KEY is not set")
+    from app.config import settings
+
     return GroqProvider(
         key,
-        base_url=os.getenv("GROQ_BASE_URL") or None,
-        model_live=os.getenv("GROQ_MODEL_LIVE") or None,
-        model_report=os.getenv("GROQ_MODEL_REPORT") or None,
+        base_url=os.getenv("GROQ_BASE_URL") or settings.GROQ_BASE_URL or None,
+        model_live=settings.GROQ_FAST_MODEL or None,
+        model_report=settings.GROQ_STRONG_MODEL or None,
     )
