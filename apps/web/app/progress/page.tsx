@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { PerformanceChart } from "@/components/dashboard/PerformanceChart";
-import { interviewService } from "@/lib/services";
+import { interviewService } from "@/features/interview";
 import type { PerformanceHistory } from "@/types";
 
 const RANGES = [

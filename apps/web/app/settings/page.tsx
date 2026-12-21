@@ -2,8 +2,8 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
-import { interviewService } from "@/lib/services";
-import type { UserProfile } from "@/lib/services/interviewService";
+import { interviewService } from "@/features/interview";
+import type { UserProfile } from "@/features/interview";
 
 const EMPTY_PROFILE: Omit<UserProfile, "id" | "email"> = {
   first_name: null,

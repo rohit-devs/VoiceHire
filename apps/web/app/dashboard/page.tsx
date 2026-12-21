@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
-import { interviewService } from "@/lib/services";
+import { interviewService } from "@/features/interview";
 import type { DashboardData } from "@/types";
 import {
   MetricCard,

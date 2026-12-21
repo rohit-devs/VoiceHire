@@ -1,4 +1,4 @@
-import { apiInterviewService } from "@/lib/services/apiInterviewService";
+import { apiInterviewService } from "@/features/interview";
 
 export interface FinalSpeechSegment {
   messageId: string;

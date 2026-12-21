@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { interviewService } from "@/lib/services";
+import { interviewService } from "@/features/interview";
 import {
   LayoutDashboard,
   Mic,

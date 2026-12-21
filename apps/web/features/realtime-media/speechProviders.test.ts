@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiInterviewService } from "@/lib/services/apiInterviewService";
+import { apiInterviewService } from "@/features/interview";
 import {
   BrowserSpeechSynthesisProvider,
   RecordedAudioSpeechRecognitionProvider,

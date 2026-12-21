@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
-import { interviewService } from "@/lib/services";
+import { interviewService } from "@/features/interview";
 import { Search, ChevronRight, Clock, Star } from "lucide-react";
 import type { InterviewConfig } from "@/types";
 

@@ -3,8 +3,8 @@
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
-import { apiInterviewService } from "@/lib/services/apiInterviewService";
-import type { EvaluationReport, PersistedTranscriptEntry } from "@/lib/services/interviewService";
+import { apiInterviewService } from "@/features/interview";
+import type { EvaluationReport, PersistedTranscriptEntry } from "@/features/interview";
 import type { CoachingPlan } from "@/types";
 import { Button, ButtonLink, Card } from "@/components/ui/primitives";
 

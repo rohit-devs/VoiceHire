@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
-import { interviewService } from "@/lib/services";
-import type { EvaluationReport } from "@/lib/services/interviewService";
+import { interviewService } from "@/features/interview";
+import type { EvaluationReport } from "@/features/interview";
 import type { InterviewConfig } from "@/types";
 import { FileText, ChevronRight } from "lucide-react";
 

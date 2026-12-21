@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
-import { apiInterviewService } from "@/lib/services/apiInterviewService";
+import { apiInterviewService } from "@/features/interview";
 import { ArrowRight, Loader2 } from "lucide-react";
 
 export default function InterviewCompletePage() {

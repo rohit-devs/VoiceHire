@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
-import { apiInterviewService as interviewService } from "@/lib/services/apiInterviewService";
-import { useInterviewStore } from "@/stores/interviewStore";
+import { apiInterviewService as interviewService, useInterviewStore } from "@/features/interview";
 import {
   ArrowRight,
   ArrowLeft,
