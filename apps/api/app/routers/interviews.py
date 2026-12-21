@@ -1,7 +1,7 @@
 """
 Interview Session Management Endpoints
 """
-
+import asyncio
 import logging
 import uuid
 import json
@@ -851,38 +851,77 @@ async def get_session_state(
         raise HTTPException(status_code=500, detail=f"Failed to retrieve session state: {str(e)}")
 
 
+
 @router.websocket("/sessions/{session_id}/ws")
 async def websocket_endpoint(
     session_id: str,
     websocket: WebSocket,
-    token: Optional[str] = None,
     after_sequence: int = 0,
 ):
-    """Authenticate against session ownership, then replay and stream final segments."""
+    """Authenticate first, then replay and stream final segments."""
+
     if after_sequence < 0:
         await websocket.close(code=1008)
         return
+
+    await websocket.accept()
+
     db = async_session()
+
     try:
+        # Load session
         session = await db.get(InterviewSession, session_id)
+
         if session is None:
             await websocket.close(code=1008)
             return
+
+        # First WebSocket message must contain authentication.
+        try:
+            first = await asyncio.wait_for(
+                websocket.receive_text(),
+                timeout=5.0,
+            )
+
+            auth_msg = json.loads(first)
+
+            if not isinstance(auth_msg, dict):
+                await websocket.close(code=1008)
+                return
+
+            token = (
+                auth_msg.get("token")
+                if auth_msg.get("type") == "auth"
+                else None
+            )
+
+        except (asyncio.TimeoutError, json.JSONDecodeError, WebSocketDisconnect):
+            await websocket.close(code=1008)
+            return
+
+        # Preserve existing Clerk JWT verification.
         if token:
             try:
                 user_info = await _verify_clerk_token(token)
             except HTTPException:
                 await websocket.close(code=1008)
                 return
+
             user_id = user_info["id"]
+
         elif settings.demo_allowed and session.is_demo:
             user_id = _DEMO_USER["id"]
+
         else:
             await websocket.close(code=1008)
             return
+
+        # Preserve session ownership validation.
         if session.user_id != user_id:
             await websocket.close(code=1008)
             return
+
+        # Replay only after successful authentication.
         replay_rows = list(
             (
                 await db.scalars(
@@ -895,36 +934,52 @@ async def websocket_endpoint(
                 )
             ).all()
         )
-        replay_events = [_transcript_event(row) for row in replay_rows]
+
+        replay_events = [
+            _transcript_event(row) for row in replay_rows
+        ]
+
     finally:
         await db.close()
 
+    # Register authenticated connection.
     if not await connection_manager.connect(session_id, websocket):
         await websocket.close(code=1008)
         return
+
     try:
+        # Tell frontend authentication succeeded.
+        await websocket.send_json({"type": "auth_success"})
+
         for event in replay_events:
             await websocket.send_json(event)
+
         ws_count = 0
         ws_window_start = time.monotonic()
+
         while True:
             text = await websocket.receive_text()
+
             if len(text.encode()) > settings.RATE_LIMIT_WS_MAX_MESSAGE_BYTES:
                 await websocket.close(code=1009)
                 break
+
             now = time.monotonic()
+
             if now - ws_window_start >= 60:
                 ws_window_start, ws_count = now, 0
+
             ws_count += 1
+
             if ws_count > settings.RATE_LIMIT_WS_MAX_EVENTS_PER_MINUTE:
                 await websocket.close(code=1008)
                 break
-            
+
     except WebSocketDisconnect:
         connection_manager.disconnect(session_id, websocket)
+
     except (RuntimeError, OSError):
         connection_manager.disconnect(session_id, websocket)
-
 
 @router.post("/sessions/{session_id}/generate-question")
 async def generate_next_question(
